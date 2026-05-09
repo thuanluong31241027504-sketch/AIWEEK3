@@ -1,0 +1,135 @@
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.preprocessing import LabelEncoder
+from sklearn import datasets, linear_model
+from sklearn.model_selection import train_test_split
+
+
+df = pd.read_excel('/content/gpa.xlsx')
+df.head()
+
+df.rename(columns = {'GPA tích lũy': 'GPA','Khóa': 'Khoa','Nhóm ngành': 'Nganh','Số giờ tự học/tuần': 'TuHoc','Số môn đăng ký': 'SoMon','Làm thêm (Part-time)': 'LamThem','Thời gian ngủ': 'Ngu','Tham gia CLB': 'CLB','Tỷ lệ chuyên cần': 'ChuyenCan','Phương pháp học tập': 'PhuongPhap','Thời gian mạng xã hội': 'MXH'
+}, inplace = True)
+
+df.head()
+
+duplicates = df.duplicated()
+duplicates
+
+df.isnull().sum()
+
+plt.hist(df.TuHoc, bins=20, rwidth=0.8)
+plt.xlabel('So gio tu hoc')
+plt.ylabel('Count')
+plt.title('Histogram - So gio tu hoc')
+plt.show()
+
+plt.hist(df.SoMon, bins=20, rwidth=0.8)
+plt.xlabel('So mon dang ky')
+plt.ylabel('Count')
+plt.title('Histogram - So mon dang ky')
+plt.show()
+
+tuHoc_mean = np.nanmean(df.TuHoc.values.tolist())
+tuHoc_std = np.nanstd(df.TuHoc.values.tolist())
+print("TuHoc_Std", tuHoc_std)
+print("TuHoc_Mean:", tuHoc_mean)
+
+soMon_mean = np.nanmean(df.SoMon.values.tolist())
+soMon_std = np.nanstd(df.SoMon.values.tolist())
+print("SoMon_Std:", soMon_std)
+print("SoMon_Mean:", soMon_mean)
+
+df['zscore_TuHoc'] = (df.TuHoc - tuHoc_mean) / tuHoc_std
+df['zscore_SoMon'] = (df.SoMon - soMon_mean) / soMon_std
+df[['TuHoc', 'zscore_TuHoc', 'SoMon', 'zscore_SoMon']].head()
+
+df[(df.zscore_TuHoc < -3) | (df.zscore_TuHoc > 3)]
+df[(df.zscore_SoMon < -3) | (df.zscore_SoMon > 3)]
+
+
+
+z3_tuHoc = (3 * tuHoc_std) + tuHoc_mean
+z_minus3_tuHoc = tuHoc_mean - (3 * tuHoc_std)
+print(f"TuHoc: z_3 = {z3_tuHoc:.2f}, z_minus3 = {z_minus3_tuHoc:.2f}")
+
+z3_soMon = (3 * soMon_std) + soMon_mean
+z_minus3_soMon = soMon_mean - (3 * soMon_std)
+print(f"SoMon: z_3 = {z3_soMon:.2f}, z_minus3 = {z_minus3_soMon:.2f}")
+
+
+for col in ['TuHoc', 'SoMon']:
+    Q1 = df[col].quantile(0.25)
+    Q3 = df[col].quantile(0.75)
+    IQR = Q3 - Q1
+    lower = Q1 - 1.5 * IQR
+    upper = Q3 + 1.5 * IQR
+    outliers = df[(df[col] < lower) | (df[col] > upper)]
+    print(f"{col}: {len(outliers)} outlier")
+
+
+from sklearn.preprocessing import LabelEncoder
+
+df['LamThem'] = df['LamThem'].map({'Có': 1, 'Không': 0})
+df['CLB'] = df['CLB'].map({'Có': 1, 'Không': 0})
+
+df['Ngu'] = df['Ngu'].map({'Dưới 5 tiếng': 1, '5-7 tiếng': 2, 'Trên 7 tiếng': 3})
+df['ChuyenCan'] = df['ChuyenCan'].map({'Dưới 50%': 1, '50-75%': 2, '75-90%': 3, 'Trên 90%': 4})
+df['MXH'] = df['MXH'].map({'Dưới 2 giờ': 1, '2-4 giờ': 2, '4-6 giờ': 3, 'Trên 6 giờ': 4})
+df['PhuongPhap'] = df['PhuongPhap'].map({'Chủ yếu tự học': 1, 'Chủ yếu học nhóm': 2, 'Kết cả hai': 3})
+
+#df = pd.get_dummies(df, columns=['Nganh'], prefix='Nganh', drop_first=True, dtype=int)
+
+df['Khoa'] = LabelEncoder().fit_transform(df['Khoa'])
+
+zscore_cols = [col for col in df.columns if col.startswith('zscore_')]
+#df = df.drop(columns=zscore_cols)
+df.head()
+X = df[['TuHoc', 'SoMon']]
+y = df['GPA']
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+print(f"Kích thước tập train: {X_train.shape}")
+print(f"Kích thước tập test: {X_test.shape}")
+
+
+
+plt.figure(figsize=(12, 4))
+
+plt.subplot(1, 3, 1)
+plt.plot(df['TuHoc'], df['GPA'], 'ro')
+plt.xlabel('Số giờ tự học (TuHoc)')
+plt.ylabel('GPA')
+plt.title('TuHoc vs GPA')
+plt.grid(True)
+
+plt.subplot(1, 3, 2)
+plt.plot(df['SoMon'], df['GPA'], 'ro')
+plt.xlabel('Số môn đăng ký (SoMon)')
+plt.ylabel('GPA')
+plt.title('SoMon vs GPA')
+plt.grid(True)
+
+plt.tight_layout()
+plt.show()
+
+
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import r2_score
+
+# Chạy model
+X = df[['TuHoc', 'SoMon']]
+y = df['GPA']
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+model = LinearRegression()
+model.fit(X_train, y_train)
+
+y_pred = model.predict(X_test)
+print(f"R² Score: {r2_score(y_test, y_pred):.4f}")
